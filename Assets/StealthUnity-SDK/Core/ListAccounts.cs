@@ -1,33 +1,32 @@
 using Core;
-using Newtonsoft.Json.Linq;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using UnityEngine;
+using Xst.Rpc;
 
-public class ListAccounts : MonoBehaviour
+public class ListAccounts : XstCall
 {
-    private RpcHandler rpcHandler;
-
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
     public async Task<string> FetchAllAccounts()
     {
-        string response = await rpcHandler.SendRpcRequest("listaccounts", new object[] { 1 });
-
-        if (!string.IsNullOrEmpty(response))
+        try
         {
-            JObject jsonResponse = JObject.Parse(response);
-            List<string> accountList = new List<string>();
-            foreach (var account in jsonResponse)
-            {
-                accountList.Add($"{account.Key}: {account.Value}");
-            }
-            return string.Join("\n", accountList);
-        }
+            IReadOnlyDictionary<string, decimal> accounts = await Client.ListAccountsAsync(1);
 
-        return "No accounts found.";
+            if (accounts.Count == 0) return "No accounts found.";
+
+            List<string> lines = new List<string>(accounts.Count);
+
+            foreach (KeyValuePair<string, decimal> account in accounts)
+            {
+                string name = account.Key.Length == 0 ? "(default)" : account.Key;
+                lines.Add(name + ": " + XstAmount.Format(account.Value) + " XST");
+            }
+
+            return string.Join("\n", lines);
+        }
+        catch (Exception ex)
+        {
+            return RpcHandler.ReportError("listaccounts", ex);
+        }
     }
 }
-

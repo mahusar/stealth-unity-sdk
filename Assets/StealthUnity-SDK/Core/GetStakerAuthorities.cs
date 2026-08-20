@@ -1,38 +1,41 @@
 using Core;
-using Newtonsoft.Json.Linq;
+using System;
 using System.Threading.Tasks;
-using UnityEngine;
+using Xst.Rpc.Models;
 
-public class GetStakerAuthorities : MonoBehaviour
+public class GetStakerAuthorities : XstCall
 {
-    private RpcHandler rpcHandler;
-
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
     public async Task<string> FetchStakerAuthorities(string stakerName)
     {
-        string response = await rpcHandler.SendRpcRequest("getstakerauthorities", new object[] { stakerName });
-
-        if (!string.IsNullOrEmpty(response))
+        try
         {
-            try
-            {
-                JObject jsonResponse = JObject.Parse(response);
-                if (jsonResponse["error"] != null && jsonResponse["error"].Type != JTokenType.Null)
-                {
-                    return $"Error: {jsonResponse["error"].ToString()}";
-                }
+            XstStakerAuthorities authorities = await Client.GetStakerAuthoritiesAsync(stakerName);
 
-                return jsonResponse["result"]?.ToString() ?? "No data found!";
-            }
-            catch
+            if (authorities == null) return "No data found!";
+
+            return string.Join("\n\n", new[]
             {
-                return "Invalid JSON response!";
-            }
+                Describe("Owner", authorities.Owner),
+                Describe("Manager", authorities.Manager),
+                Describe("Delegate", authorities.Delegate),
+                Describe("Controller", authorities.Controller)
+            });
         }
+        catch (Exception ex)
+        {
+            return RpcHandler.ReportError("getstakerauthorities", ex);
+        }
+    }
 
-        return "Request failed!";
+    private static string Describe(string role, XstStakerAuthority authority)
+    {
+        string address = authority != null && !string.IsNullOrEmpty(authority.Address)
+            ? authority.Address : "N/A";
+
+        string pubkey = authority != null && !string.IsNullOrEmpty(authority.PubKey)
+            ? authority.PubKey : "N/A";
+
+        return role + " Address: " + address + "\n" +
+               role + " PubKey: " + pubkey;
     }
 }

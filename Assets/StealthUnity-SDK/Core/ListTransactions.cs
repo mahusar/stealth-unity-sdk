@@ -1,28 +1,40 @@
 using Core;
-using Newtonsoft.Json.Linq;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using UnityEngine;
+using Xst.Rpc.Models;
 
-public class ListTransactions : MonoBehaviour
+public class ListTransactions : XstCall
 {
-    private RpcHandler rpcHandler;
-
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
     public async Task<List<Transaction>> FetchTransactions(int count = 30)
     {
-        string response = await rpcHandler.SendRpcRequest("listtransactions", new object[] { "*", count });
-
-        if (!string.IsNullOrEmpty(response))
+        try
         {
-            JObject jsonResponse = JObject.Parse(response);
-            return jsonResponse["result"]?.ToObject<List<Transaction>>() ?? new List<Transaction>();
-        }
+            IReadOnlyList<XstTransactionSummary> rows =
+                await Client.ListTransactionsAsync("*", count);
 
-        return new List<Transaction>();
+            List<Transaction> transactions = new List<Transaction>(rows.Count);
+
+            foreach (XstTransactionSummary row in rows)
+            {
+                transactions.Add(new Transaction
+                {
+                    account = row.Account,
+                    address = row.Address,
+                    category = row.Category,
+                    amount = row.Amount,
+                    confirmations = row.Confirmations,
+                    txid = row.TxId
+                });
+            }
+
+            return transactions;
+        }
+        catch (Exception ex)
+        {
+            RpcHandler.ReportError("listtransactions", ex);
+            return new List<Transaction>();
+        }
     }
 }
 
@@ -32,8 +44,7 @@ public class Transaction
     public string account;
     public string address;
     public string category;
-    public float amount;
+    public decimal amount;
     public int confirmations;
     public string txid;
 }
-

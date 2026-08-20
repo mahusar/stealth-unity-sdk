@@ -1,10 +1,10 @@
-using Newtonsoft.Json.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Xst.Rpc;
 
 namespace Wallet
 {
@@ -31,7 +31,7 @@ namespace Wallet
         private GetNewAddress getNewAddress;
         private const string WalletAddressKey = "WalletAddress";
         [Header("WalletLock")]
-        [SerializeField] private Button lockWalletButton; 
+        [SerializeField] private Button lockWalletButton;
         private WalletLock walletLock;
         [Header("WalletUnLock")]
         [SerializeField] private Button unlockWalletButton;
@@ -42,7 +42,7 @@ namespace Wallet
         [SerializeField] private TMP_InputField recipientAddressInput;
         [SerializeField] private TMP_InputField amountInput;
         [SerializeField] private Button sendTransactionButton;
-        [SerializeField] private TMP_InputField transactionStatusText;  
+        [SerializeField] private TMP_InputField transactionStatusText;
         private SendToAddress sendToAddress;
         [Header("GetTransaction")]
         [SerializeField] private TMP_InputField txidInputField;
@@ -60,13 +60,13 @@ namespace Wallet
         [SerializeField] private Button getNewAccountButton;
         private GetNewAddress getNewAccountAddress;
         [Header("ListAccounts")]
-        [SerializeField] private TMP_InputField accountAddressInput;  
+        [SerializeField] private TMP_InputField accountAddressInput;
         private ListAccounts listAccounts;
         [SerializeField] private Button listAccountsButton;
         [Header("StealthAddress")]
         [SerializeField] private TMP_InputField stealthLabelInput;
         [SerializeField] private Button generateStealthButton;
-        [SerializeField] private TMP_InputField stealthAddressOutput; 
+        [SerializeField] private TMP_InputField stealthAddressOutput;
         private GetNewStealthAddress getNewStealthAddress;
         [Header("SendToStealthAddress")]
         [SerializeField] private TMP_InputField stealthRecipientAddressInput;
@@ -108,7 +108,7 @@ namespace Wallet
             string savedAddress = PlayerPrefs.GetString(WalletAddressKey, "No address found");
             newAddressText.text = "Last wallet address: " + savedAddress;
 
-            walletLock = GetComponent<WalletLock>(); 
+            walletLock = GetComponent<WalletLock>();
             lockWalletButton.onClick.AddListener(async () => await LockWallet());
 
             walletPassPhrase = GetComponent<WalletPassPhrase>();
@@ -119,7 +119,7 @@ namespace Wallet
             sendToAddress = GetComponent<SendToAddress>();
             sendTransactionButton.onClick.AddListener(async () => await SendTransaction());
             recipientAddressInput.onSelect.AddListener(SendTransactionClearPlaceholder);
-            amountInput.onSelect.AddListener(SendTransactionAmountClearPlaceholder); 
+            amountInput.onSelect.AddListener(SendTransactionAmountClearPlaceholder);
 
             getTransaction = GetComponent<GetTransaction>();
             fetchTransactionButton.onClick.AddListener(async () => await FetchTransactionDetails());
@@ -161,17 +161,17 @@ namespace Wallet
         {
             await UpdateGetInfo();
             await UpdateBalance();
-            await UpdateListTransactions();       
+            await UpdateListTransactions();
         }
         private async Task UpdateGetInfo()
         {
             string walletInfo = await getInfo.FetchWalletInfo();
-            getInfoText.text = walletInfo; 
+            getInfoText.text = walletInfo;
         }
         private async Task UpdateBalance()
         {
-            float balance = await getBalance.FetchBalance();
-            balanceText.text = $"balance: {balance} XST";  
+            decimal balance = await getBalance.FetchBalance();
+            balanceText.text = $"balance: {XstAmount.Format(balance)} XST";
         }
         private async Task UpdateListTransactions()
         {
@@ -183,13 +183,13 @@ namespace Wallet
 
             if (transactions.Count > 0)
             {
-                foreach (var tx in transactions) 
+                foreach (var tx in transactions)
                 {
                     GameObject newInputFieldObj = Instantiate(transactionPrefab, contentPanel);
                     TMP_InputField inputField = newInputFieldObj.GetComponent<TMP_InputField>();
 
                     inputField.text = $"TX: {tx.txid}\n" +
-                                      $"Amount: {tx.amount:F2} XST\n" +
+                                      $"Amount: {XstAmount.Format(tx.amount)} XST\n" +
                                       $"Confirmations: {tx.confirmations}\n\n";
 
                     newInputFieldObj.transform.SetParent(contentPanel, false);
@@ -226,18 +226,18 @@ namespace Wallet
         {
             string password = passwordInput.text;
             bool success = await walletPassPhrase.FetchWalletPassPhrase(password);
-            await UpdateWalletStatus();           
+            await UpdateWalletStatus();
             if (passwordInput.placeholder != null)
             {
                 passwordInput.text = "";
-                passwordInput.placeholder.gameObject.SetActive(true); 
-            }          
+                passwordInput.placeholder.gameObject.SetActive(true);
+            }
         }
         private void ClearPlaceholder(string text)
         {
             if (passwordInput.placeholder != null)
             {
-                passwordInput.placeholder.gameObject.SetActive(false); 
+                passwordInput.placeholder.gameObject.SetActive(false);
             }
         }
         private async Task UpdateWalletStatus()
@@ -256,11 +256,11 @@ namespace Wallet
 
             transactionStatusText.text = "Sending...";
 
-            string txid = await sendToAddress.SendTransaction(address, amount); 
+            string txid = await sendToAddress.SendTransaction(address, amount);
 
             if (txid.StartsWith("Error") || txid.StartsWith("Parsing error"))
             {
-                transactionStatusText.text = txid; 
+                transactionStatusText.text = txid;
             }
             else
             {
@@ -417,7 +417,7 @@ namespace Wallet
         }
 
         private async Task OnListAccountsButtonClicked()
-        {         
+        {
             string accountDetails = await listAccounts.FetchAllAccounts();
             accountAddressInput.text = accountDetails;
         }
@@ -465,28 +465,8 @@ namespace Wallet
                 return;
             }
 
-            string jsonResponse = await getStakerAuthorities.FetchStakerAuthorities(stakerName);
-
-            try
-            {
-                JObject result = JObject.Parse(jsonResponse);
-
-                string formattedData =
-                    $"Owner Address: {result["owner"]?["address"]?.ToString() ?? "N/A"}\n" +
-                    $"Owner PubKey: {result["owner"]?["pubkey"]?.ToString() ?? "N/A"}\n\n" +
-                    $"Manager Address: {result["manager"]?["address"]?.ToString() ?? "N/A"}\n" +
-                    $"Manager PubKey: {result["manager"]?["pubkey"]?.ToString() ?? "N/A"}\n\n" +
-                    $"Delegate Address: {result["delegate"]?["address"]?.ToString() ?? "N/A"}\n" +
-                    $"Delegate PubKey: {result["delegate"]?["pubkey"]?.ToString() ?? "N/A"}\n\n" +
-                    $"Controller Address: {result["controller"]?["address"]?.ToString() ?? "N/A"}\n" +
-                    $"Controller PubKey: {result["controller"]?["pubkey"]?.ToString() ?? "N/A"}";
-
-                resultAuthorityInputField.text = formattedData;
-            }
-            catch
-            {
-                resultAuthorityInputField.text = "Error: Failed to parse the response!";
-            }
+            resultAuthorityInputField.text =
+                await getStakerAuthorities.FetchStakerAuthorities(stakerName);
         }
         private async Task FetchAddresses()
         {
@@ -509,4 +489,3 @@ namespace Wallet
     }
 
 }
-

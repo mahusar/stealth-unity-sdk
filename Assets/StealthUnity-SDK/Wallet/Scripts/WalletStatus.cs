@@ -1,50 +1,35 @@
-﻿using Core;
-using Newtonsoft.Json.Linq;
+using Core;
+using System;
 using System.Threading.Tasks;
 using UnityEngine;
 using TMPro;
+using Xst.Rpc.Models;
 
-public class WalletStatus : MonoBehaviour
+public class WalletStatus : XstCall
 {
     public TMP_Text walletStatusText;
 
-    private RpcHandler rpcHandler;
-
     private async void Start()
     {
-        rpcHandler = RpcHandler.GetInstance();
         await UpdateWalletStatus();
     }
 
     public async Task UpdateWalletStatus()
     {
-        string response = await rpcHandler.SendRpcRequest("getinfo");
-
-        if (!string.IsNullOrEmpty(response))
+        try
         {
-            JObject jsonResponse = JObject.Parse(response);
-            var result = jsonResponse["result"];
+            XstInfo info = await Client.GetInfoAsync();
 
-            if (result != null)
-            {
-                long unlockedUntil = result["unlocked_until"]?.ToObject<long>() ?? 0;
+            bool unlocked = info.UnlockedUntil.GetValueOrDefault() != 0;
 
-                if (unlockedUntil == 0)
-                {
-                    walletStatusText.text = "Locked";
-                    walletStatusText.color = Color.red;
-                }
-                else
-                {
-                    walletStatusText.text = "Unlocked";
-                    walletStatusText.color = Color.green;
-                }
-            }
-            else
-            {
-                walletStatusText.text = "Error fetching wallet status";
-                walletStatusText.color = Color.yellow;
-            }
+            walletStatusText.text = unlocked ? "Unlocked" : "Locked";
+            walletStatusText.color = unlocked ? Color.green : Color.red;
+        }
+        catch (Exception ex)
+        {
+            walletStatusText.text = "Error fetching wallet status";
+            walletStatusText.color = Color.yellow;
+            RpcHandler.ReportError("getinfo", ex);
         }
     }
 }

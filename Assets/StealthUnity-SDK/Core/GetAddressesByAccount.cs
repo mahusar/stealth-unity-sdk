@@ -1,34 +1,23 @@
 using Core;
+using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
-using Newtonsoft.Json.Linq;
-using UnityEngine;
 
-public class GetAddressesByAccount : MonoBehaviour
+public class GetAddressesByAccount : XstCall
 {
-    private RpcHandler rpcHandler;
-
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
     public async Task<string> FetchAddresses(string account)
     {
-        string response = await rpcHandler.SendRpcRequest("getaddressesbyaccount", new object[] { account });
-
-        if (string.IsNullOrEmpty(response))
-        {
-            return "Error: No response from RPC!";
-        }
-
         try
         {
-            JObject jsonResponse = JObject.Parse(response);
-            JArray addresses = (JArray)jsonResponse["result"];
-            return addresses.Count > 0 ? string.Join("\n", addresses) : "No addresses found for this account.";
+            IReadOnlyList<string> addresses = await Client.GetAddressesByAccountAsync(account);
+
+            return addresses.Count > 0
+                ? string.Join("\n", addresses)
+                : "No addresses found for this account.";
         }
-        catch
+        catch (Exception ex)
         {
-            return "Error: Failed to parse response!";
+            return RpcHandler.ReportError("getaddressesbyaccount", ex);
         }
     }
 }

@@ -1,17 +1,12 @@
 using Core;
-using Newtonsoft.Json.Linq;
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
 
-public class WalletPassPhrase : MonoBehaviour
+public class WalletPassPhrase : XstCall
 {
-    private RpcHandler rpcHandler;
+    private static readonly TimeSpan UnlockFor = TimeSpan.FromSeconds(99999999);
 
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
     public async Task<bool> FetchWalletPassPhrase(string password)
     {
         if (string.IsNullOrEmpty(password))
@@ -20,20 +15,15 @@ public class WalletPassPhrase : MonoBehaviour
             return false;
         }
 
-        object[] parameters = { password, 99999999 }; 
-        string response = await rpcHandler.SendRpcRequest("walletpassphrase", parameters);
-
-        if (!string.IsNullOrEmpty(response))
+        try
         {
-            JObject jsonResponse = JObject.Parse(response);
-            return jsonResponse["result"] == null; 
+            await Client.WalletPassphraseAsync(password, UnlockFor, false);
+            return true;
         }
-
-        return false;
-    }
-
-    internal Task<bool> UpdateWalletUnlock(string password)
-    {
-        throw new NotImplementedException();
+        catch (Exception ex)
+        {
+            RpcHandler.ReportError("walletpassphrase", ex);
+            return false;
+        }
     }
 }

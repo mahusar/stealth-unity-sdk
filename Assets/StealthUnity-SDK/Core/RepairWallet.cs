@@ -1,35 +1,28 @@
 using Core;
-using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
-using UnityEngine;
+using System;
+using System.Threading.Tasks;
 
-public class RepairWallet : MonoBehaviour
+public class RepairWallet : XstCall
 {
-    private RpcHandler rpcHandler;
-
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
     public async Task<string> RunRepairWallet()
     {
-        string response = await rpcHandler.SendRpcRequest("repairwallet");
-
-        if (!string.IsNullOrEmpty(response))
+        try
         {
-            try
-            {
-                JObject jsonResponse = JObject.Parse(response);
-                bool checkPassed = jsonResponse["result"]?["wallet check passed"]?.ToObject<bool>() ?? false;
+            JToken result = await Client.RepairWalletAsync();
 
-                return checkPassed ? "Wallet check passed" : "Wallet check failed";
-            }
-            catch
-            {
-                return "Invalid response from daemon";
-            }
+            if (result == null || result.Type == JTokenType.Null)
+                return "No result from daemon";
+
+            JToken passed = result["wallet check passed"];
+            if (passed != null)
+                return passed.ToObject<bool>() ? "Wallet check passed" : "Wallet check failed";
+
+            return result.ToString();
         }
-        return "No response from daemon";
+        catch (Exception ex)
+        {
+            return RpcHandler.ReportError("repairwallet", ex);
+        }
     }
 }
-

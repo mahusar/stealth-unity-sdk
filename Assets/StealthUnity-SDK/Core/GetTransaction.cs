@@ -1,54 +1,50 @@
 using Core;
-using Newtonsoft.Json.Linq;
+using System;
 using System.Threading.Tasks;
-using UnityEngine;
+using Xst.Rpc;
+using Xst.Rpc.Models;
 
-public class GetTransaction : MonoBehaviour
+public class GetTransaction : XstCall
 {
-    private RpcHandler rpcHandler;
-
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
     public async Task<string> FetchTransaction(string txid)
     {
         if (string.IsNullOrEmpty(txid))
             return "Invalid TXID.";
 
-        string response = await rpcHandler.SendRpcRequest("gettransaction", new object[] { txid });
-
-        if (!string.IsNullOrEmpty(response))
+        try
         {
-            JObject jsonResponse = JObject.Parse(response);
-            var result = jsonResponse["result"];
+            XstTransaction tx = await Client.GetTransactionAsync(txid);
 
-            if (result != null)
+            if (tx == null) return "Transaction not found.";
+
+            string details = $"TXID: {tx.TxId}\n" +
+                             $"Amount: {XstAmount.Format(tx.Amount)} XST\n" +
+                             $"Confirmations: {tx.Confirmations}\n" +
+                             $"Block Hash: {tx.BlockHash}\n" +
+                             $"Time: {UnixTimeStampToDateTime(tx.Time)}\n" +
+                             $"Details:\n";
+
+            if (tx.Details != null)
             {
-                string transactionDetails = $"TXID: {result["txid"]}\n" +
-                                            $"Amount: {result["amount"]} XST\n" +
-                                            $"Confirmations: {result["confirmations"]}\n" +
-                                            $"Block Hash: {result["blockhash"]}\n" +
-                                            $"Time: {UnixTimeStampToDateTime((long)result["time"])}\n" +
-                                            $"Details:\n";
-
-                foreach (var detail in result["details"])
+                foreach (XstTransactionDetail detail in tx.Details)
                 {
-                    transactionDetails += $"- Address: {detail["address"]}\n" +
-                                          $"  Category: {detail["category"]}\n" +
-                                          $"  Amount: {detail["amount"]} XST\n\n";
+                    details += $"- Address: {detail.Address}\n" +
+                               $"  Category: {detail.Category}\n" +
+                               $"  Amount: {XstAmount.Format(detail.Amount)} XST\n\n";
                 }
-
-                return transactionDetails;
             }
-        }
 
-        return "Transaction not found.";
+            return details;
+        }
+        catch (Exception ex)
+        {
+            return RpcHandler.ReportError("gettransaction", ex);
+        }
     }
 
     private string UnixTimeStampToDateTime(long unixTimeStamp)
     {
-        System.DateTime dt = System.DateTimeOffset.FromUnixTimeSeconds(unixTimeStamp).DateTime;
+        DateTime dt = DateTimeOffset.FromUnixTimeSeconds(unixTimeStamp).DateTime;
         return dt.ToString("yyyy-MM-dd HH:mm:ss");
     }
 }

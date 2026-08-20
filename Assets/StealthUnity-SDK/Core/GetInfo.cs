@@ -1,52 +1,40 @@
 using Core;
-using Newtonsoft.Json.Linq;
+using System;
 using System.Threading.Tasks;
-using UnityEngine;
+using Xst.Rpc;
+using Xst.Rpc.Models;
 
-public class GetInfo : MonoBehaviour
+public class GetInfo : XstCall
 {
-    private RpcHandler rpcHandler;
-
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
     public async Task<string> FetchWalletInfo()
     {
-        string response = await rpcHandler.SendRpcRequest("getinfo");
-
-        if (!string.IsNullOrEmpty(response))
+        try
         {
-            JObject jsonResponse = JObject.Parse(response);
-            var result = jsonResponse["result"];
+            XstInfo info = await Client.GetInfoAsync();
 
-            if (result != null)
-            {
-                string walletInfo = $"Version: {result["version"]}\n" +
-                                    $"Protocol Version: {result["protocolversion"]}\n" +
-                                    $"Wallet Version: {result["walletversion"]}\n" +
-                                    $"Balance: {result["balance"]} XST\n" +
-                                    $"New Mint: {result["newmint"]} XST\n" +
-                                    $"Stake: {result["stake"]} XST\n" +
-                                    $"Blocks: {result["blocks"]}\n" +
-                                    $"Block Hash: {result["blockhash"]}\n" +
-                                    $"Money Supply: {result["moneysupply"]} XST\n" +
-                                    $"Connections: {result["connections"]}\n" +
-                                    $"Proxy: {result["proxy"]}\n" +
-                                    $"IP: {result["ip"]}\n" +
-                                    $"Difficulty: {result["difficulty"]}\n" +
-                                    $"Testnet: {result["testnet"]}\n" +
-                                    $"Key Pool Oldest: {result["keypoololdest"]}\n" +
-                                    $"Key Pool Size: {result["keypoolsize"]}\n" +
-                                    $"Pay Transaction Fee: {result["paytxfee"]} XST\n" +
-                                    $"Unlocked Until: {result["unlocked_until"]}\n" +
-                                    $"Errors: {result["errors"]}";
-
-                return walletInfo; 
-            }
+            return $"Version: {info.Version}\n" +
+                   $"Protocol Version: {info.ProtocolVersion}\n" +
+                   $"Wallet Version: {info.WalletVersion}\n" +
+                   $"Balance: {XstAmount.Format(info.Balance)} XST\n" +
+                   $"New Mint: {XstAmount.Format(info.NewMint)} XST\n" +
+                   $"Stake: {XstAmount.Format(info.Stake)} XST\n" +
+                   $"Blocks: {info.Blocks}\n" +
+                   $"Block Hash: {info.BlockHash}\n" +
+                   $"Money Supply: {XstAmount.Format(info.MoneySupply)} XST\n" +
+                   $"Connections: {info.Connections}\n" +
+                   $"Proxy: {info.Proxy}\n" +
+                   $"IP: {info.Ip}\n" +
+                   $"Difficulty: {info.Difficulty}\n" +
+                   $"Testnet: {info.Testnet}\n" +
+                   $"Key Pool Oldest: {info.KeyPoolOldest}\n" +
+                   $"Key Pool Size: {info.KeyPoolSize}\n" +
+                   $"Pay Transaction Fee: {XstAmount.Format(info.PayTxFee)} XST\n" +
+                   $"Unlocked Until: {(info.UnlockedUntil.HasValue ? info.UnlockedUntil.Value.ToString() : "locked")}\n" +
+                   $"Errors: {info.Errors}";
         }
-
-        return "Error fetching wallet info.";
+        catch (Exception ex)
+        {
+            return RpcHandler.ReportError("getinfo", ex);
+        }
     }
 }
-

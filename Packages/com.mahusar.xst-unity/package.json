@@ -1,0 +1,22 @@
+{
+  "name": "com.mahusar.xst-unity",
+  "version": "1.1.0",
+  "displayName": "Stealth (XST) for Unity",
+  "description": "Unity integration for the Stealth (XST) daemon. Wraps the xst-dotnet JSON-RPC client with a settings asset, a single pooled client with a Unity lifetime, and uniform error text.",
+  "unity": "2021.3",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.2"
+  },
+  "keywords": [
+    "stealth",
+    "xst",
+    "blockchain",
+    "rpc",
+    "wallet"
+  ],
+  "author": {
+    "name": "mahusar",
+    "url": "https://github.com/mahusar"
+  },
+  "license": "MIT"
+}

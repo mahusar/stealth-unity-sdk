@@ -1,51 +1,30 @@
 using Core;
-using Newtonsoft.Json.Linq;
+using System;
 using System.Threading.Tasks;
-using UnityEngine;
+using Xst.Rpc.Models;
 
-public class ValidateAddress : MonoBehaviour
+public class ValidateAddress : XstCall
 {
-    private RpcHandler rpcHandler;
-
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
     public async Task<string> FetchValidation(string address)
     {
-        string response = await rpcHandler.SendRpcRequest("validateaddress", new object[] { address });
-
-        if (!string.IsNullOrEmpty(response))
+        try
         {
-            JObject jsonResponse = JObject.Parse(response);
-            var result = jsonResponse["result"];
+            XstAddressValidation result = await Client.ValidateAddressAsync(address);
 
-            if (result != null)
-            {
-                bool isValid = result["isvalid"]?.Value<bool>() ?? false;
-                string validText = isValid ? "Valid" : "Invalid";
+            if (result == null) return "Error validating address.";
 
-                bool isMine = result["ismine"]?.Value<bool>() ?? false;
-                bool watchOnly = result["watchonly"]?.Value<bool>() ?? false;
-                bool isScript = result["isscript"]?.Value<bool>() ?? false;
-                bool isCompressed = result["iscompressed"]?.Value<bool>() ?? false;
-
-                string pubkey = result["pubkey"]?.ToString() ?? "N/A";
-                string account = result["account"]?.ToString() ?? "N/A";
-
-                return $"Address: {result["address"]}\n" +
-                       $"Status: {validText}\n" +
-                       $"Owned by Wallet: {(isMine ? "Yes" : "No")}\n" +
-                       $"Watch-Only: {(watchOnly ? "Yes" : "No")}\n" +
-                       $"Script Address: {(isScript ? "Yes" : "No")}\n" +
-                       $"Public Key: {pubkey}\n" +
-                       $"Compressed: {(isCompressed ? "Yes" : "No")}\n" +
-                       $"Account: {account}";
-            }
+            return $"Address: {result.Address}\n" +
+                   $"Status: {(result.IsValid ? "Valid" : "Invalid")}\n" +
+                   $"Owned by Wallet: {(result.IsMine ? "Yes" : "No")}\n" +
+                   $"Watch-Only: {(result.WatchOnly ? "Yes" : "No")}\n" +
+                   $"Script Address: {(result.IsScript ? "Yes" : "No")}\n" +
+                   $"Public Key: {(string.IsNullOrEmpty(result.PubKey) ? "N/A" : result.PubKey)}\n" +
+                   $"Compressed: {(result.IsCompressed.GetValueOrDefault() ? "Yes" : "No")}\n" +
+                   $"Account: {(string.IsNullOrEmpty(result.Account) ? "N/A" : result.Account)}";
         }
-
-        return "Error validating address.";
+        catch (Exception ex)
+        {
+            return RpcHandler.ReportError("validateaddress", ex);
+        }
     }
-
 }
-

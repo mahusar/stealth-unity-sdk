@@ -1,36 +1,18 @@
 using Core;
-using Newtonsoft.Json.Linq;
+using System;
 using System.Threading.Tasks;
-using UnityEngine;
 
-public class GetNewAddress : MonoBehaviour
+public class GetNewAddress : XstCall
 {
-    private RpcHandler rpcHandler;
-
-    private void Start()
-    {
-        rpcHandler = RpcHandler.GetInstance();
-    }
-
     public async Task<string> FetchNewAddress(string account = null)
     {
-        object[] parameters = string.IsNullOrEmpty(account) ? new object[] { } : new object[] { account };
-
-        string response = await rpcHandler.SendRpcRequest("getnewaddress", parameters);
-
-        if (string.IsNullOrEmpty(response))
-        {
-            return "Error: No response from RPC!";
-        }
-
         try
         {
-            JObject jsonResponse = JObject.Parse(response);
-            return jsonResponse["result"]?.ToString() ?? "Error: No address generated!";
+            return await Client.GetNewAddressAsync(string.IsNullOrEmpty(account) ? null : account);
         }
-        catch
+        catch (Exception ex)
         {
-            return "Error: Failed to parse response!";
+            return RpcHandler.ReportError("getnewaddress", ex);
         }
     }
 }
