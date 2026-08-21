@@ -1,90 +1,96 @@
-Stealth (XST) SDK & Wallet UI for Unity engine, providing seamless integration with the StealthCoind daemon. Includes an RPC-powered wallet interface and a modular SDK for developers to use in their Unity projects.
+# Stealth Unity SDK
 
-## Stealth Unity SDK
-- Lightweight RPC wrapper for Stealth (XST)
-- Async JSON-RPC calls (getbalance, getnewaddress, sendtoaddress, etc.)
-- Can be used in any Unity project
+Stealth (XST) integration for Unity, plus a working wallet built on it. The SDK
+is a Unity package you install from a git URL. The wallet is a separate download
+that uses it, so a project that only wants RPC never pulls in a scene, a UI or
+sprites.
+
+| What | Where it lives | What it is |
+|---|---|---|
+| `com.mahusar.xst-unity` | `Packages/` | the SDK - settings, one pooled client, error text |
+| Wallet UI | `Assets/StealthUnity-SDK/` | a 1280x720 standalone wallet, and the dev harness |
 
 The RPC layer is [xst-dotnet](https://github.com/mahusar/xst-dotnet), a
-`netstandard2.0` JSON-RPC client for the Stealth daemon, shipped here as a
-binary drop inside the Unity package. Amounts are `decimal` throughout, so
-XST's 6 decimal places survive a round trip intact.
-### Installation
-- Option 1, recommended: Package Manager -> **Add package from git URL**
+`netstandard2.0` client for the Stealth daemon, shipped inside the package as a
+binary drop. Amounts are `decimal` all the way through, so XST's 6 decimal
+places survive the round trip.
 
-  ```
-  https://github.com/mahusar/stealth-unity-sdk.git?path=/Packages/com.mahusar.xst-unity
-  ```
+## Install
 
-  `com.unity.nuget.newtonsoft-json` is a declared dependency and resolves
-  automatically, so there is nothing else to install. Append `#v1.1.0` to pin a
-  release instead of tracking the default branch.
-- Option 2: For the wallet, install the package as above, then import
-  `StealthUnityWallet-v1.1.0.unitypackage` from the
-  [releases](https://github.com/mahusar/stealth-unity-sdk/releases) page. That
-  drops the scene and its UI into `Assets/`. The wallet needs the package; the
-  package does not need the wallet.
-- Option 3: Clone this repository for the whole project. This is the demo and
-  the dev harness, not the SDK.
+Package Manager, **Add package from git URL**:
 
-Prebuilt wallet binaries for Windows, macOS and Linux are on the releases page
-too, if you only want to run it.
-### Usage
-Create a settings asset with **Create -> Stealth XST -> Settings**, point the
-connection at it, then use the client. Credentials are passed at call time and
-never stored in the asset.
+    https://github.com/mahusar/stealth-unity-sdk.git?path=/Packages/com.mahusar.xst-unity
 
-```csharp
-using Xst.Unity;
+`com.unity.nuget.newtonsoft-json` is a declared dependency and resolves by
+itself, so there is nothing else to install. Append `#v1.1.0` to pin a release
+instead of tracking the default branch.
 
-XstConnection.Configure(settings, "rpcuser", "rpcpassword");
+For the wallet, install the package first, then import
+`StealthUnityWallet-v1.1.0.unitypackage` from the
+[releases](https://github.com/mahusar/stealth-unity-sdk/releases) page. That
+drops the scene and its UI into `Assets/`. The wallet needs the package, the
+package does not need the wallet.
 
-decimal balance = await XstConnection.Client.GetBalanceAsync();
-string  address = await XstConnection.Client.GetNewAddressAsync();
-```
+Cloning this repository gets you the whole project, which is the demo and the
+dev harness rather than the SDK. Prebuilt wallet binaries for Windows, macOS and
+Linux are on the releases page too, if you only want to run it.
 
-`XstConnection.Client` is the full xst-dotnet client - 103 typed RPC wrappers,
-with `InvokeAsync` for the rest. One client for the whole app; do not construct
+## Usage
+
+Make a settings asset with **Create -> Stealth XST -> Settings** and point the
+connection at it. Credentials are passed at call time and never stored in the
+asset.
+
+    using Xst.Unity;
+
+    XstConnection.Configure(settings, "rpcuser", "rpcpassword");
+
+    decimal balance = await XstConnection.Client.GetBalanceAsync();
+    string  address = await XstConnection.Client.GetNewAddressAsync();
+
+`XstConnection.Client` is the whole xst-dotnet client, 103 typed RPC wrappers
+with `InvokeAsync` for the rest. One client serves the whole app - do not build
 your own, a client per call exhausts sockets under load.
 
 Failures arrive as typed exceptions. `XstErrors.Describe` turns one into the
 short line you would show a user, carrying the daemon's own error code:
 
-```csharp
-catch (Exception ex) { status.text = XstErrors.Describe(ex); }
-```
+    catch (Exception ex) { status.text = XstErrors.Describe(ex); }
 
-The wallet scene instead goes through `Core.RpcHandler`, which keeps its older
+The wallet scene goes through `Core.RpcHandler` instead, which keeps its older
 MonoBehaviour-per-call surface and delegates to the above.
 
-Configure your StealthCoin.conf to allow RPC connections.
+The daemon refuses to send less than 0.01 XST and answers error -101, "Send
+amount too small". Check the amount before you call, or the user sees that
+message with no idea why.
 
- StealthCoin.conf should include:
-- rpcuser=yourusername
-- rpcpassword=yourpassword
-- rpcallowip=127.0.0.1
-- rpcbind=127.0.0.1
-- rpcport=xxxx
-  
- Use the provided functions to interact with the Stealth network:
-- GetNewAddress() – Generates a new XST address
-- FetchBalance() – Get the wallet balance
-- SendTransaction() – Sends XST to a specified address
-- etc.
-### Requirements
-- Unity 2021.3 or above for the package; the wallet scene is built in Unity
-  6000.0.71f1
-- Api Compatibility Level: .NET Standard 2.0
-- Newtonsoft.Json via `com.unity.nuget.newtonsoft-json` (3.2.2), resolved by the
-  package
-- TextMeshPro, part of `com.unity.ugui` (2.0.0), needed by the wallet UI only
-- StealthCoind daemon v3.3.5.0
-## Stealth Wallet UI
-- Fixed 1280x720 windowed wallet application
-- UI for balance, transactions, and wallet management
-- Direct communication with StealthCoind daemon
-- Standalone build
+## Daemon setup
+
+`StealthCoin.conf` needs:
+
+    rpcuser=yourusername
+    rpcpassword=alongrandompassword
+    rpcallowip=127.0.0.1
+    rpcbind=127.0.0.1
+    rpcport=46502
+
+## Requirements
+
+| What | Version |
+|---|---|
+| Unity | 2021.3+ for the package, the wallet scene is built in 6000.0.71f1 |
+| Api Compatibility Level | .NET Standard 2.0 |
+| Newtonsoft.Json | `com.unity.nuget.newtonsoft-json` 3.2.2, resolved by the package |
+| TextMeshPro | part of `com.unity.ugui` 2.0.0, wallet UI only |
+| StealthCoind | v3.3.5.0 |
+
+## Wallet
+
+A fixed 1280x720 windowed application that talks straight to StealthCoind. It
+shows the balance, generates addresses, lists and inspects transactions,
+validates addresses, sends to normal and stealth addresses, and locks or unlocks
+the wallet.
 
 ![Alt text](Assets/StealthUnity-SDK/Wallet/Sprites/StealthUnitySDK-Wallet.png)
 
-https://www.youtube.com/watch?v=P87PanqQ6WM 
+https://www.youtube.com/watch?v=P87PanqQ6WM
